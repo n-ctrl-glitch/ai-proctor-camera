@@ -1,0 +1,193 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI PROCTOR Lite - Camera Monitor</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 25px;
+      font-family: Arial, sans-serif;
+      background: #f3f5f9;
+      color: #172b4d;
+      text-align: center;
+    }
+
+    .card {
+      max-width: 650px;
+      margin: 25px auto;
+      padding: 25px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 3px 12px rgba(0,0,0,.08);
+    }
+
+    video {
+      width: 100%;
+      max-width: 500px;
+      background: #111;
+      border-radius: 10px;
+    }
+
+    button {
+      width: 100%;
+      max-width: 500px;
+      padding: 14px;
+      margin-top: 15px;
+      border: 0;
+      border-radius: 7px;
+      background: #e0a526;
+      color: #172b4d;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #status {
+      font-weight: bold;
+      margin: 15px;
+    }
+
+    .muted {
+      color: #667085;
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="card">
+    <h1>AI PROCTOR Lite</h1>
+    <h3>Camera Monitoring</h3>
+
+    <video id="camera" autoplay muted playsinline></video>
+
+    <p id="status">Camera not started.</p>
+    <p id="faceStatus">Face detection not started.</p>
+
+    <button id="startBtn" onclick="startMonitoring()">
+      START CAMERA MONITORING
+    </button>
+
+    <p class="muted">
+      Camera frames are processed locally in your browser.
+      They are not uploaded or stored by this page.
+    </p>
+  </div>
+
+<script>
+let cameraStream = null;
+let faceDetector = null;
+let detectionRunning = false;
+let lastViolationTime = 0;
+
+const video = document.getElementById("camera");
+const statusText = document.getElementById("status");
+const faceText = document.getElementById("faceStatus");
+
+async function startMonitoring() {
+  const button = document.getElementById("startBtn");
+  button.disabled = true;
+  statusText.textContent = "Requesting camera access...";
+
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user" },
+      audio: false
+    });
+
+    video.srcObject = cameraStream;
+    await video.play();
+
+    statusText.textContent = "Camera connected. Loading face detection...";
+
+    faceDetector = new FaceDetection({
+      locateFile: file =>
+        "https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/" + file
+    });
+
+    faceDetector.setOptions({
+      model: "short",
+      minDetectionConfidence: 0.6
+    });
+
+    faceDetector.onResults(handleFaceResults);
+
+    detectionRunning = true;
+    detectFrame();
+
+    statusText.textContent = "Camera monitoring is active.";
+
+  } catch (error) {
+    statusText.textContent =
+      "Error: " + error.name + " — " + error.message;
+
+    console.error(error);
+    button.disabled = false;
+  }
+}
+
+async function detectFrame() {
+  if (!detectionRunning) return;
+
+  if (video.readyState >= 2 && faceDetector) {
+    try {
+      await faceDetector.send({ image: video });
+    } catch (error) {
+      console.error("Face detection error:", error);
+    }
+  }
+
+  if (detectionRunning) {
+    requestAnimationFrame(detectFrame);
+  }
+}
+
+function handleFaceResults(results) {
+  const faces = results.detections || [];
+
+  if (faces.length === 0) {
+    faceText.textContent = "No face detected.";
+    reportCameraEvent("FACE_NOT_DETECTED");
+  } else if (faces.length > 1) {
+    faceText.textContent = "Multiple faces detected.";
+    reportCameraEvent("MULTIPLE_FACES");
+  } else {
+    faceText.textContent = "One face detected. Monitoring normally.";
+  }
+}
+
+function reportCameraEvent(eventType) {
+  const now = Date.now();
+
+  if (now - lastViolationTime < 3000) return;
+
+  lastViolationTime = now;
+
+  // Event forwarding to the Apps Script page
+  // will be connected in the next step.
+  if (window.opener && !window.opener.closed) {
+    window.opener.postMessage({
+      type: "PROCTOR_VIOLATION",
+      event: eventType
+    }, "*");
+  }
+}
+
+window.addEventListener("beforeunload", function() {
+  detectionRunning = false;
+
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+  }
+});
+</script>
+</body>
+</html>
