@@ -97,7 +97,7 @@ let monitoringStarted = false;
 const video = document.getElementById("camera");
 const statusText = document.getElementById("status");
 const faceText = document.getElementById("faceStatus");
-const startButton = document.getElementById("startBtn");
+const startButton = null;
 
 // The parent origin will be supplied by the examination portal.
 const parentOrigin = new URLSearchParams(
@@ -123,7 +123,7 @@ function sendToPortal(message) {
 async function startMonitoring() {
   if (monitoringStarted) return;
 
-  startButton.disabled = true;
+  if (startButton) startButton.disabled = true;
   statusText.textContent = "Requesting camera access...";
 
   try {
@@ -180,7 +180,7 @@ async function startMonitoring() {
     statusText.textContent =
       "Camera monitoring is active.";
 
-    startButton.textContent = "MONITORING ACTIVE";
+    if (startButton) startButton.textContent = "MONITORING ACTIVE";
 
     const sent = sendToPortal({
       type: "CAMERA_READY"
@@ -209,8 +209,10 @@ async function startMonitoring() {
 
     console.error(error);
 
-    startButton.disabled = false;
-    startButton.textContent = "TRY CAMERA AGAIN";
+    if (startButton) {
+  startButton.disabled = false;
+  startButton.textContent = "TRY CAMERA AGAIN";
+}
   }
 }
 
