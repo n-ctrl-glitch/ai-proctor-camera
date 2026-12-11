@@ -50,6 +50,11 @@
       cursor: pointer;
     }
 
+    button:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+
     #status {
       font-weight: bold;
       margin: 15px;
@@ -69,7 +74,7 @@
 
     <video id="camera" autoplay muted playsinline></video>
 
-    <p id="status">Camera not started.</p>
+    <p id="status">Waiting to start camera...</p>
     <p id="faceStatus">Face detection not started.</p>
 
     <button id="startBtn" onclick="startMonitoring()">
@@ -87,17 +92,62 @@ let cameraStream = null;
 let faceDetector = null;
 let detectionRunning = false;
 let lastViolationTime = 0;
+let monitoringStarted = false;
 
 const video = document.getElementById("camera");
 const statusText = document.getElementById("status");
 const faceText = document.getElementById("faceStatus");
+const startButton = document.getElementById("startBtn");
 
+// The parent origin will be supplied by the examination portal.
+const parentOrigin = new URLSearchParams(
+  window.location.search
+).get("parentOrigin");
+
+function sendToPortal(message) {
+  if (!parentOrigin || !window.opener || window.opener.closed) {
+    return false;
+  }
+
+  try {
+    window.opener.postMessage(message, parentOrigin);
+    return true;
+  } catch (error) {
+    console.error("Portal communication error:", error);
+    return false;
+  }
+}
+
+
+// START CAMERA
 async function startMonitoring() {
-  const button = document.getElementById("startBtn");
-  button.disabled = true;
+  if (monitoringStarted) return;
+
+  startButton.disabled = true;
   statusText.textContent = "Requesting camera access...";
 
   try {
+    if (!parentOrigin) {
+      throw new Error("Examination portal connection is missing.");
+    }
+
+    const parsedOrigin = new URL(parentOrigin);
+
+    const validOrigin =
+      parsedOrigin.protocol === "https:" &&
+      (
+        parsedOrigin.hostname === "script.google.com" ||
+        parsedOrigin.hostname.endsWith(".googleusercontent.com")
+      );
+
+    if (!validOrigin) {
+      throw new Error("Invalid examination portal origin.");
+    }
+
+    if (!window.opener || window.opener.closed) {
+      throw new Error("Examination portal window is unavailable.");
+    }
+
     cameraStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: "user" },
       audio: false
@@ -106,7 +156,8 @@ async function startMonitoring() {
     video.srcObject = cameraStream;
     await video.play();
 
-    statusText.textContent = "Camera connected. Loading face detection...";
+    statusText.textContent =
+      "Camera connected. Loading face detection...";
 
     faceDetector = new FaceDetection({
       locateFile: file =>
@@ -120,20 +171,51 @@ async function startMonitoring() {
 
     faceDetector.onResults(handleFaceResults);
 
+    // Initialize detection before notifying the portal.
     detectionRunning = true;
+    monitoringStarted = true;
+
     detectFrame();
 
-    statusText.textContent = "Camera monitoring is active.";
+    statusText.textContent =
+      "Camera monitoring is active.";
+
+    startButton.textContent = "MONITORING ACTIVE";
+
+    const sent = sendToPortal({
+      type: "CAMERA_READY"
+    });
+
+    if (!sent) {
+      throw new Error("Could not notify the examination portal.");
+    }
 
   } catch (error) {
+    detectionRunning = false;
+    monitoringStarted = false;
+
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(track => track.stop());
+      cameraStream = null;
+    }
+
     statusText.textContent =
-      "Error: " + error.name + " — " + error.message;
+      "Camera error: " + error.message;
+
+    sendToPortal({
+      type: "CAMERA_ERROR",
+      message: error.message
+    });
 
     console.error(error);
-    button.disabled = false;
+
+    startButton.disabled = false;
+    startButton.textContent = "TRY CAMERA AGAIN";
   }
 }
 
+
+// PROCESS CAMERA FRAMES
 async function detectFrame() {
   if (!detectionRunning) return;
 
@@ -150,44 +232,55 @@ async function detectFrame() {
   }
 }
 
+
+// FACE DETECTION RESULTS
 function handleFaceResults(results) {
   const faces = results.detections || [];
 
   if (faces.length === 0) {
     faceText.textContent = "No face detected.";
     reportCameraEvent("FACE_NOT_DETECTED");
+
   } else if (faces.length > 1) {
     faceText.textContent = "Multiple faces detected.";
     reportCameraEvent("MULTIPLE_FACES");
+
   } else {
-    faceText.textContent = "One face detected. Monitoring normally.";
+    faceText.textContent =
+      "One face detected. Monitoring normally.";
   }
 }
 
+
+// SEND VIOLATIONS TO PORTAL
 function reportCameraEvent(eventType) {
   const now = Date.now();
 
+  // Prevent repeated reports every video frame.
   if (now - lastViolationTime < 3000) return;
 
   lastViolationTime = now;
 
-  // Event forwarding to the Apps Script page
-  // will be connected in the next step.
-  if (window.opener && !window.opener.closed) {
-    window.opener.postMessage({
-      type: "PROCTOR_VIOLATION",
-      event: eventType
-    }, "*");
-  }
+  sendToPortal({
+    type: "PROCTOR_VIOLATION",
+    event: eventType
+  });
 }
 
+
+// STOP CAMERA WHEN PAGE CLOSES
 window.addEventListener("beforeunload", function() {
   detectionRunning = false;
 
   if (cameraStream) {
     cameraStream.getTracks().forEach(track => track.stop());
   }
+
+  if (faceDetector) {
+    faceDetector.close();
+  }
 });
 </script>
+
 </body>
 </html>
