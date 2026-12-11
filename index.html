@@ -77,9 +77,9 @@
     <p id="status">Waiting to start camera...</p>
     <p id="faceStatus">Face detection not started.</p>
 
-    <button id="startBtn" onclick="startMonitoring()">
-      START CAMERA MONITORING
-    </button>
+    <p class="muted">
+  Initializing camera automatically...
+</p>
 
     <p class="muted">
       Camera frames are processed locally in your browser.
@@ -279,6 +279,9 @@ window.addEventListener("beforeunload", function() {
   if (faceDetector) {
     faceDetector.close();
   }
+});
+  window.addEventListener("load", function() {
+  startMonitoring();
 });
 </script>
 
