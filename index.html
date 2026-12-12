@@ -344,11 +344,10 @@ const examForm =
 
 
 /* =========================================
-   API POST BRIDGE
+   API JSONP BRIDGE
 ========================================= */
 
 let requestCounter = 0;
-
 
 function apiRequest(action, data = {}) {
 
@@ -358,89 +357,96 @@ function apiRequest(action, data = {}) {
       Date.now() + "_" + (++requestCounter) + "_" +
       Math.random().toString(36).slice(2);
 
-    const iframe = document.createElement("iframe");
-    iframe.name = "api_frame_" + requestId;
-    iframe.style.display = "none";
+    const callbackName =
+      "__apcb_" + requestId.replace(/[^a-zA-Z0-9_]/g, "_");
 
-    const form = document.createElement("form");
-    form.method = "POST";
-    form.action = SCRIPT_URL;
-    form.target = iframe.name;
-    form.style.display = "none";
-
-    const fields = {
-      action: action,
-      requestId: requestId,
-      ...data
-    };
-
-    Object.keys(fields).forEach(key => {
-      const input = document.createElement("input");
-      input.type = "hidden";
-      input.name = key;
-      input.value = String(fields[key] ?? "");
-      form.appendChild(input);
-    });
+    const script = document.createElement("script");
 
     let completed = false;
     let timeout;
 
-    
-const messageHandler = event => {
-
-  console.log("API MESSAGE RECEIVED");
-  console.log("MESSAGE ORIGIN:", event.origin);
-  console.log("MESSAGE SOURCE:", event.source);
-  console.log("MESSAGE DATA:", event.data);
-
-  const message = event.data;
-
-  if (!message || message.requestId !== requestId) {
-    return;
-  }
-
-  console.log("MATCHING API RESPONSE:", message);
-
-  finish(resolve, message.result);
-
-};
-
-
     const cleanup = () => {
-      window.removeEventListener("message", messageHandler);
-      form.remove();
-      iframe.remove();
 
       if (timeout) clearTimeout(timeout);
+
+      script.remove();
+
+      try {
+        delete window[callbackName];
+      } catch (error) {
+        window[callbackName] = undefined;
+      }
+
     };
 
     const finish = (callback, value) => {
+
       if (completed) return;
 
       completed = true;
       cleanup();
       callback(value);
+
+    };
+
+    // Receive the Apps Script response
+    window[callbackName] = function(message) {
+
+      console.log("AI PROCTOR API RESPONSE:", message);
+
+      if (!message || message.requestId !== requestId) {
+
+        finish(
+          reject,
+          new Error("Invalid examination server response.")
+        );
+
+        return;
+      }
+
+      finish(resolve, message.result);
+
+    };
+
+    script.onerror = function() {
+
+      finish(
+        reject,
+        new Error("Unable to connect to the examination server.")
+      );
+
     };
 
     timeout = setTimeout(() => {
+
       finish(
         reject,
-        new Error(
-          "The examination server did not respond. Please try again."
-        )
+        new Error("The examination server did not respond. Please try again.")
       );
+
     }, 30000);
 
-    window.addEventListener("message", messageHandler);
+    // Build the GET request
+    const params = new URLSearchParams();
 
-    document.body.appendChild(iframe);
-    document.body.appendChild(form);
+    params.append("action", action);
+    params.append("requestId", requestId);
+    params.append("callback", callbackName);
 
-    try {
-      form.submit();
-    } catch (error) {
-      finish(reject, error);
-    }
+    Object.keys(data).forEach(key => {
+
+      params.append(
+        key,
+        String(data[key] ?? "")
+      );
+
+    });
+
+    script.async = true;
+
+    script.src = SCRIPT_URL + "?" + params.toString();
+
+    document.body.appendChild(script);
 
   });
 
