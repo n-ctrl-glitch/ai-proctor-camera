@@ -385,31 +385,26 @@ function apiRequest(action, data = {}) {
     let completed = false;
     let timeout;
 
-    const messageHandler = event => {
+    
+const messageHandler = event => {
 
-      let hostname = "";
+  console.log("API MESSAGE RECEIVED");
+  console.log("MESSAGE ORIGIN:", event.origin);
+  console.log("MESSAGE SOURCE:", event.source);
+  console.log("MESSAGE DATA:", event.data);
 
-      try {
-        hostname = new URL(event.origin).hostname;
-      } catch (error) {
-        return;
-      }
+  const message = event.data;
 
-      const trustedOrigin =
-        hostname === "script.google.com" ||
-        hostname === "script.googleusercontent.com" ||
-        hostname.endsWith(".googleusercontent.com");
+  if (!message || message.requestId !== requestId) {
+    return;
+  }
 
-      if (!trustedOrigin) return;
+  console.log("MATCHING API RESPONSE:", message);
 
-      const message = event.data;
+  finish(resolve, message.result);
 
-      if (!message || message.requestId !== requestId) return;
+};
 
-      console.log("AI PROCTOR API RESPONSE:", message);
-
-      finish(resolve, message.result);
-    };
 
     const cleanup = () => {
       window.removeEventListener("message", messageHandler);
