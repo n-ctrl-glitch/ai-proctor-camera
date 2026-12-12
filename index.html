@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI PROCTOR Lite - Camera Monitor</title>
+  <title>AI PROCTOR Lite</title>
 
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js"></script>
 
@@ -13,34 +13,41 @@
 
     body {
       margin: 0;
-      padding: 25px;
+      padding: 20px;
       font-family: Arial, sans-serif;
       background: #f3f5f9;
       color: #172b4d;
-      text-align: center;
     }
 
     .card {
-      max-width: 650px;
-      margin: 25px auto;
+      max-width: 850px;
+      margin: 20px auto;
       padding: 25px;
       background: white;
       border-radius: 12px;
       box-shadow: 0 3px 12px rgba(0,0,0,.08);
     }
 
-    video {
+    h1, h2, h3 { text-align: center; }
+
+    .subtitle {
+      text-align: center;
+      color: #667085;
+    }
+
+    input {
       width: 100%;
-      max-width: 500px;
-      background: #111;
-      border-radius: 10px;
+      padding: 14px;
+      border: 1px solid #ccd2dc;
+      border-radius: 7px;
+      font-size: 16px;
+      margin: 12px 0;
     }
 
     button {
       width: 100%;
-      max-width: 500px;
       padding: 14px;
-      margin-top: 15px;
+      margin-top: 12px;
       border: 0;
       border-radius: 7px;
       background: #e0a526;
@@ -55,236 +62,1071 @@
       cursor: not-allowed;
     }
 
-    #status {
+    #examSection, #terminatedSection {
+      display: none;
+    }
+
+    .camera-panel {
+      text-align: center;
+      background: #f8f9fc;
+      padding: 15px;
+      border-radius: 10px;
+      margin: 20px 0;
+    }
+
+    video {
+      width: 100%;
+      max-width: 500px;
+      background: #111;
+      border-radius: 10px;
+    }
+
+    .status {
       font-weight: bold;
-      margin: 15px;
+      margin: 12px 0;
+    }
+
+    .timer {
+      text-align: center;
+      font-size: 30px;
+      font-weight: bold;
+      color: #172b4d;
+      padding: 15px;
+      background: #f0f3f8;
+      border-radius: 8px;
+    }
+
+    .violations {
+      text-align: center;
+      font-weight: bold;
+      color: #b42318;
+      margin: 12px;
+    }
+
+    .notification {
+      display: none;
+      padding: 14px;
+      margin: 15px 0;
+      border-radius: 8px;
+      background: #fff0d6;
+      color: #8a4b08;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .form-container {
+      margin-top: 25px;
+    }
+
+    .form-container iframe {
+      width: 100%;
+      min-height: 850px;
+      border: 0;
     }
 
     .muted {
-      color: #667085;
       font-size: 13px;
+      color: #667085;
+      text-align: center;
+    }
+
+    .danger {
+      color: #b42318;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media(max-width: 600px) {
+      body { padding: 8px; }
+      .card { padding: 16px; }
     }
   </style>
 </head>
 
 <body>
-  <div class="card">
+
+  <!-- APPLICANT LOGIN -->
+  <div class="card" id="loginSection">
+
     <h1>AI PROCTOR Lite</h1>
-    <h3>Camera Monitoring</h3>
+    <p class="subtitle">Online Examination Portal</p>
 
-    <video id="camera" autoplay muted playsinline></video>
+    <p>Enter your complete name to begin your examination.</p>
 
-    <p id="status">Waiting to start camera...</p>
-    <p id="faceStatus">Face detection not started.</p>
+    <input
+      type="text"
+      id="applicantName"
+      placeholder="Enter your full name"
+      autocomplete="name"
+    >
+
+    <button id="loginBtn" onclick="startExamination()">
+      START EXAMINATION
+    </button>
+
+    <p id="loginMessage" class="muted"></p>
 
     <p class="muted">
-  Initializing camera automatically...
-</p>
-
-    <p class="muted">
-      Camera frames are processed locally in your browser.
-      They are not uploaded or stored by this page.
+      Camera access is required to participate in this examination.
     </p>
+
   </div>
 
+
+  <!-- EXAMINATION SECTION -->
+  <div class="card" id="examSection">
+
+    <h1>AI PROCTOR Lite</h1>
+
+    <p class="subtitle">
+      Welcome, <strong id="displayName"></strong>
+    </p>
+
+    <div class="timer" id="timer">120:00</div>
+
+    <p class="violations">
+      Violations: <span id="violationCount">0</span> / 3
+    </p>
+
+    <div id="notification" class="notification"></div>
+
+    <!-- CAMERA -->
+    <div class="camera-panel">
+
+      <h3>Live Camera Monitoring</h3>
+
+      <video
+        id="camera"
+        autoplay
+        muted
+        playsinline
+      ></video>
+
+      <p id="cameraStatus" class="status">
+        Initializing camera...
+      </p>
+
+      <p id="faceStatus" class="muted">
+        Face detection initializing...
+      </p>
+
+      <p class="muted">
+        Camera frames are processed locally in your browser.
+        This page does not upload or store camera frames.
+      </p>
+
+    </div>
+
+    <!-- EXAMINATION FORM -->
+    <div class="form-container">
+
+      <h2>Examination Questionnaire</h2>
+
+      <p class="muted">
+        Complete and submit the examination form below.
+      </p>
+
+      <iframe
+        id="examForm"
+        title="Examination Form"
+        src="about:blank"
+      ></iframe>
+
+    </div>
+
+  </div>
+
+
+  <!-- TERMINATED SECTION -->
+  <div class="card" id="terminatedSection">
+
+    <h1>Examination Ended</h1>
+
+    <p id="terminationMessage" class="danger">
+      Your examination has ended.
+    </p>
+
+    <p class="muted">
+      Your examination session has been recorded.
+      Please contact the examination administrator if you need assistance.
+    </p>
+
+  </div>
+
+
 <script>
+
+/* =========================================
+   CONFIGURATION
+========================================= */
+
+const SCRIPT_URL =
+  "https://script.google.com/a/macros/smu.edu.ph/s/AKfycbw06R_sJGfSmcP-tUxoLBE22TYdNk_D6vYjSpKchnnCi9lqUwmnlAftUVG3xtgwSj0y/exec";
+
+const API_ALLOWED_ORIGIN =
+  "https://n-ctrl-glitch.github.io";
+
+const EXAM_DURATION_SECONDS = 120 * 60;
+const MAX_VIOLATIONS = 3;
+
+
+/* =========================================
+   VARIABLES
+========================================= */
+
+let sessionToken = null;
 let cameraStream = null;
 let faceDetector = null;
-let detectionRunning = false;
+
+let remainingSeconds = EXAM_DURATION_SECONDS;
+
+let examTimer = null;
+let statusChecker = null;
+let detectionFrame = null;
+
+let examTerminated = false;
+let monitoringActive = false;
+let cameraReady = false;
+
+let violationInProgress = false;
 let lastViolationTime = 0;
-let monitoringStarted = false;
+let noFaceSince = null;
 
-const video = document.getElementById("camera");
-const statusText = document.getElementById("status");
-const faceText = document.getElementById("faceStatus");
-const startButton = null;
+let violationCount = 0;
 
-// The parent origin will be supplied by the examination portal.
-const parentOrigin = new URLSearchParams(
-  window.location.search
-).get("parentOrigin");
 
-function sendToPortal(message) {
-  if (!parentOrigin || !window.opener || window.opener.closed) {
-    return false;
-  }
+/* =========================================
+   ELEMENTS
+========================================= */
 
-  try {
-    window.opener.postMessage(message, parentOrigin);
-    return true;
-  } catch (error) {
-    console.error("Portal communication error:", error);
-    return false;
-  }
+const loginSection =
+  document.getElementById("loginSection");
+
+const examSection =
+  document.getElementById("examSection");
+
+const terminatedSection =
+  document.getElementById("terminatedSection");
+
+const applicantNameInput =
+  document.getElementById("applicantName");
+
+const loginBtn =
+  document.getElementById("loginBtn");
+
+const loginMessage =
+  document.getElementById("loginMessage");
+
+const video =
+  document.getElementById("camera");
+
+const cameraStatus =
+  document.getElementById("cameraStatus");
+
+const faceStatus =
+  document.getElementById("faceStatus");
+
+const timerDisplay =
+  document.getElementById("timer");
+
+const violationDisplay =
+  document.getElementById("violationCount");
+
+const notification =
+  document.getElementById("notification");
+
+const examForm =
+  document.getElementById("examForm");
+
+
+/* =========================================
+   API POST BRIDGE
+========================================= */
+
+let requestCounter = 0;
+
+function apiRequest(action, data = {}) {
+
+  return new Promise((resolve, reject) => {
+
+    const requestId =
+      Date.now() + "_" + (++requestCounter);
+
+    const iframe = document.createElement("iframe");
+
+    iframe.name = "api_frame_" + requestId;
+    iframe.style.display = "none";
+
+    const form = document.createElement("form");
+
+    form.method = "POST";
+    form.action = SCRIPT_URL;
+    form.target = iframe.name;
+    form.style.display = "none";
+
+    const fields = {
+      action: action,
+      requestId: requestId,
+      ...data
+    };
+
+    Object.keys(fields).forEach(key => {
+
+      const input = document.createElement("input");
+
+      input.type = "hidden";
+      input.name = key;
+      input.value = String(fields[key] ?? "");
+
+      form.appendChild(input);
+
+    });
+
+    let completed = false;
+
+    const cleanup = () => {
+
+      window.removeEventListener("message", messageHandler);
+
+      form.remove();
+      iframe.remove();
+
+      clearTimeout(timeout);
+
+    };
+
+    const finish = (callback, value) => {
+
+      if (completed) return;
+
+      completed = true;
+      cleanup();
+
+      callback(value);
+
+    };
+
+    const messageHandler = event => {
+
+      if (event.source !== iframe.contentWindow) return;
+
+      let hostname = "";
+
+      try {
+        hostname = new URL(event.origin).hostname;
+      } catch (error) {
+        return;
+      }
+
+      const trustedOrigin =
+        hostname === "script.google.com" ||
+        hostname === "script.googleusercontent.com" ||
+        hostname.endsWith(".googleusercontent.com");
+
+      if (!trustedOrigin) return;
+
+      const message = event.data;
+
+      if (!message || message.requestId !== requestId) {
+        return;
+      }
+
+      finish(resolve, message.result);
+
+    };
+
+    const timeout = setTimeout(() => {
+
+      finish(
+        reject,
+        new Error("The examination server did not respond. Please try again.")
+      );
+
+    }, 25000);
+
+    window.addEventListener("message", messageHandler);
+
+    document.body.appendChild(iframe);
+    document.body.appendChild(form);
+
+    try {
+
+      form.submit();
+
+    } catch (error) {
+
+      finish(reject, error);
+
+    }
+
+  });
+
 }
 
 
-// START CAMERA
-async function startMonitoring() {
-  if (monitoringStarted) return;
+/* =========================================
+   START EXAMINATION
+========================================= */
 
-  if (startButton) startButton.disabled = true;
-  statusText.textContent = "Requesting camera access...";
+async function startExamination() {
+
+  const name = applicantNameInput.value.trim();
+
+  if (!name) {
+    loginMessage.textContent =
+      "Please enter your complete name.";
+    return;
+  }
+
+  if (!navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia) {
+
+    loginMessage.textContent =
+      "Your browser does not support camera access. Please use HTTPS and a supported browser.";
+
+    return;
+  }
+
+  loginBtn.disabled = true;
+
+  loginMessage.textContent =
+    "Requesting camera permission...";
 
   try {
-    if (!parentOrigin) {
-      throw new Error("Examination portal connection is missing.");
+
+    // Request fullscreen while the user click is active.
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen()
+        .catch(() => {});
     }
 
-    const parsedOrigin = new URL(parentOrigin);
-
-    const validOrigin =
-      parsedOrigin.protocol === "https:" &&
-      (
-        parsedOrigin.hostname === "script.google.com" ||
-        parsedOrigin.hostname.endsWith(".googleusercontent.com")
-      );
-
-    if (!validOrigin) {
-      throw new Error("Invalid examination portal origin.");
-    }
-
-    if (!window.opener || window.opener.closed) {
-      throw new Error("Examination portal window is unavailable.");
-    }
-
-    cameraStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user" },
-      audio: false
-    });
+    // CAMERA INITIALIZATION
+    cameraStream =
+      await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: "user"
+        },
+        audio: false
+      });
 
     video.srcObject = cameraStream;
+
     await video.play();
 
-    statusText.textContent =
-      "Camera connected. Loading face detection...";
+    cameraStatus.textContent =
+      "Camera connected. Initializing face detection...";
 
-    faceDetector = new FaceDetection({
-      locateFile: file =>
-        "https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/" + file
-    });
+    // MEDIAPIPE INITIALIZATION
+    await initializeFaceDetection();
 
-    faceDetector.setOptions({
-      model: "short",
-      minDetectionConfidence: 0.6
-    });
-
-    faceDetector.onResults(handleFaceResults);
-
-    // Initialize detection before notifying the portal.
-    detectionRunning = true;
-    monitoringStarted = true;
+    cameraReady = true;
+    monitoringActive = true;
 
     detectFrame();
 
-    statusText.textContent =
+    cameraStatus.textContent =
       "Camera monitoring is active.";
 
-    if (startButton) startButton.textContent = "MONITORING ACTIVE";
+    // CREATE SERVER SESSION
+    loginMessage.textContent =
+      "Camera ready. Creating examination session...";
 
-    const sent = sendToPortal({
-      type: "CAMERA_READY"
+    const response = await apiRequest("START", {
+      name: name
     });
 
-    if (!sent) {
-      throw new Error("Could not notify the examination portal.");
+    if (!response || !response.success) {
+      throw new Error(
+        response?.error || "Unable to create examination session."
+      );
     }
+
+    sessionToken = response.token;
+
+    document.getElementById("displayName").textContent =
+      response.name || name;
+
+    loginSection.style.display = "none";
+    examSection.style.display = "block";
+
+    // LOAD FORM
+    await showExamForm(response.formURL);
+
+    // START TIMER ONLY AFTER CAMERA AND SESSION ARE READY
+    remainingSeconds =
+      Number(response.duration || 120) * 60;
+
+    startTimer();
+
+    startStatusChecker();
+
+    showNotification(
+      "Examination started. Please remain visible to the camera."
+    );
 
   } catch (error) {
-    detectionRunning = false;
-    monitoringStarted = false;
-
-    if (cameraStream) {
-      cameraStream.getTracks().forEach(track => track.stop());
-      cameraStream = null;
-    }
-
-    statusText.textContent =
-      "Camera error: " + error.message;
-
-    sendToPortal({
-      type: "CAMERA_ERROR",
-      message: error.message
-    });
 
     console.error(error);
 
-    if (startButton) {
-  startButton.disabled = false;
-  startButton.textContent = "TRY CAMERA AGAIN";
-}
+    handleStartupError(error.message);
+
   }
+
 }
 
 
-// PROCESS CAMERA FRAMES
+/* =========================================
+   MEDIAPIPE INITIALIZATION
+========================================= */
+
+async function initializeFaceDetection() {
+
+  if (typeof FaceDetection === "undefined") {
+    throw new Error("MediaPipe face detection failed to load.");
+  }
+
+  faceDetector = new FaceDetection({
+
+    locateFile: file =>
+
+      "https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/" + file
+
+  });
+
+  faceDetector.setOptions({
+
+    model: "short",
+
+    minDetectionConfidence: 0.6
+
+  });
+
+  faceDetector.onResults(handleFaceResults);
+
+  faceStatus.textContent =
+    "Face detection initialized.";
+
+}
+
+
+/* =========================================
+   CAMERA FRAME PROCESSING
+========================================= */
+
 async function detectFrame() {
-  if (!detectionRunning) return;
+
+  if (!monitoringActive || examTerminated) return;
 
   if (video.readyState >= 2 && faceDetector) {
+
     try {
-      await faceDetector.send({ image: video });
+
+      await faceDetector.send({
+        image: video
+      });
+
     } catch (error) {
+
       console.error("Face detection error:", error);
+
     }
+
   }
 
-  if (detectionRunning) {
-    requestAnimationFrame(detectFrame);
+  if (monitoringActive && !examTerminated) {
+
+    detectionFrame =
+      requestAnimationFrame(detectFrame);
+
   }
+
 }
 
 
-// FACE DETECTION RESULTS
+/* =========================================
+   FACE DETECTION RESULTS
+========================================= */
+
 function handleFaceResults(results) {
+
+  if (!monitoringActive || examTerminated) return;
+
   const faces = results.detections || [];
 
   if (faces.length === 0) {
-    faceText.textContent = "No face detected.";
-    reportCameraEvent("FACE_NOT_DETECTED");
+
+    faceStatus.textContent =
+      "No face detected.";
+
+    if (noFaceSince === null) {
+      noFaceSince = Date.now();
+    }
+
+    // Allow a short grace period during startup or movement.
+    if (Date.now() - noFaceSince >= 8000) {
+      reportProctorViolation("FACE_NOT_DETECTED");
+    }
 
   } else if (faces.length > 1) {
-    faceText.textContent = "Multiple faces detected.";
-    reportCameraEvent("MULTIPLE_FACES");
+
+    noFaceSince = null;
+
+    faceStatus.textContent =
+      "Multiple faces detected.";
+
+    reportProctorViolation("MULTIPLE_FACES");
 
   } else {
-    faceText.textContent =
+
+    noFaceSince = null;
+
+    faceStatus.textContent =
       "One face detected. Monitoring normally.";
+
   }
+
 }
 
 
-// SEND VIOLATIONS TO PORTAL
-function reportCameraEvent(eventType) {
+/* =========================================
+   VIOLATION REPORTING
+========================================= */
+
+async function reportProctorViolation(eventType) {
+
+  if (!sessionToken ||
+      examTerminated ||
+      violationInProgress) return;
+
   const now = Date.now();
 
-  // Prevent repeated reports every video frame.
-  if (now - lastViolationTime < 3000) return;
+  if (now - lastViolationTime < 5000) return;
 
+  violationInProgress = true;
   lastViolationTime = now;
 
-  sendToPortal({
-    type: "PROCTOR_VIOLATION",
-    event: eventType
-  });
+  showNotification(
+    "Warning: " + eventType.replaceAll("_", " ")
+  );
+
+  try {
+
+    const response = await apiRequest("VIOLATION", {
+
+      token: sessionToken,
+
+      event: eventType
+
+    });
+
+    if (!response || !response.success) {
+      throw new Error(
+        response?.error || "Unable to record violation."
+      );
+    }
+
+    violationCount =
+      Number(response.violations || 0);
+
+    violationDisplay.textContent =
+      violationCount;
+
+    if (response.terminated ||
+        violationCount >= MAX_VIOLATIONS) {
+
+      terminateExamLocally(
+        "Your examination was terminated after reaching the maximum number of violations."
+      );
+
+      return;
+
+    }
+
+    showNotification(
+      "Violation recorded: " +
+      violationCount + " / " + MAX_VIOLATIONS
+    );
+
+  } catch (error) {
+
+    console.error(error);
+
+    showNotification(
+      "Warning: Unable to contact the examination server. Monitoring will continue."
+    );
+
+  } finally {
+
+    violationInProgress = false;
+
+  }
+
 }
 
 
-// STOP CAMERA WHEN PAGE CLOSES
-window.addEventListener("beforeunload", function() {
-  detectionRunning = false;
+/* =========================================
+   TAB SWITCH DETECTION
+========================================= */
+
+document.addEventListener("visibilitychange", function() {
+
+  if (document.hidden &&
+      sessionToken &&
+      !examTerminated) {
+
+    reportProctorViolation("TAB_SWITCH");
+
+  }
+
+});
+
+
+/* =========================================
+   GOOGLE FORM
+========================================= */
+
+async function showExamForm(formURL) {
+
+  if (!formURL) {
+
+    const details = await apiRequest("DETAILS", {
+      token: sessionToken
+    });
+
+    if (!details || !details.success) {
+      throw new Error(
+        details?.error || "Unable to load examination form."
+      );
+    }
+
+    formURL = details.formURL;
+
+  }
+
+  if (!formURL) {
+    throw new Error("Google Form URL is missing.");
+  }
+
+  examForm.src = formURL;
+
+}
+
+
+/* =========================================
+   TIMER
+========================================= */
+
+function startTimer() {
+
+  updateTimerDisplay();
+
+  examTimer = setInterval(function() {
+
+    if (examTerminated) return;
+
+    remainingSeconds--;
+
+    updateTimerDisplay();
+
+    if (remainingSeconds <= 0) {
+
+      endExamOnServer("TIME_EXPIRED");
+
+    }
+
+  }, 1000);
+
+}
+
+
+function updateTimerDisplay() {
+
+  const minutes =
+    Math.floor(remainingSeconds / 60);
+
+  const seconds =
+    remainingSeconds % 60;
+
+  timerDisplay.textContent =
+
+    String(minutes).padStart(2, "0") +
+    ":" +
+    String(seconds).padStart(2, "0");
+
+}
+
+
+/* =========================================
+   SERVER STATUS CHECKER
+========================================= */
+
+function startStatusChecker() {
+
+  statusChecker = setInterval(async function() {
+
+    if (!sessionToken || examTerminated) return;
+
+    try {
+
+      const response = await apiRequest("STATUS", {
+
+        token: sessionToken
+
+      });
+
+      if (!response) return;
+
+      remainingSeconds =
+        Number(response.remainingSeconds);
+
+      if (Number.isFinite(remainingSeconds)) {
+        updateTimerDisplay();
+      }
+
+      violationCount =
+        Number(response.violations || 0);
+
+      violationDisplay.textContent =
+        violationCount;
+
+      if (response.status !== "Active") {
+
+        terminateExamLocally(
+          "Your examination session is no longer active. Status: " +
+          response.status
+        );
+
+      }
+
+    } catch (error) {
+
+      console.error("Status check failed:", error);
+
+    }
+
+  }, 10000);
+
+}
+
+
+/* =========================================
+   NOTIFICATIONS
+========================================= */
+
+function showNotification(message) {
+
+  notification.textContent = message;
+
+  notification.style.display = "block";
+
+}
+
+
+/* =========================================
+   END EXAMINATION ON SERVER
+========================================= */
+
+async function endExamOnServer(reason) {
+
+  if (examTerminated) return;
+
+  if (sessionToken) {
+
+    try {
+
+      await apiRequest("END", {
+
+        token: sessionToken,
+
+        reason: reason
+
+      });
+
+    } catch (error) {
+
+      console.error("Unable to update server:", error);
+
+    }
+
+  }
+
+  terminateExamLocally(
+    reason === "TIME_EXPIRED"
+      ? "Your examination time has expired."
+      : "Your examination has ended."
+  );
+
+}
+
+
+/* =========================================
+   LOCAL TERMINATION
+========================================= */
+
+function terminateExamLocally(message) {
+
+  if (examTerminated) return;
+
+  examTerminated = true;
+  monitoringActive = false;
+
+  if (examTimer) {
+    clearInterval(examTimer);
+    examTimer = null;
+  }
+
+  if (statusChecker) {
+    clearInterval(statusChecker);
+    statusChecker = null;
+  }
+
+  if (detectionFrame) {
+    cancelAnimationFrame(detectionFrame);
+    detectionFrame = null;
+  }
 
   if (cameraStream) {
-    cameraStream.getTracks().forEach(track => track.stop());
+
+    cameraStream.getTracks().forEach(track => {
+      track.stop();
+    });
+
+    cameraStream = null;
+
+  }
+
+  if (faceDetector) {
+
+    faceDetector.close().catch(error => {
+      console.error(error);
+    });
+
+    faceDetector = null;
+
+  }
+
+  video.srcObject = null;
+
+  examSection.style.display = "none";
+  loginSection.style.display = "none";
+
+  terminatedSection.style.display = "block";
+
+  document.getElementById("terminationMessage").textContent =
+    message;
+
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+
+}
+
+
+/* =========================================
+   STARTUP ERROR
+========================================= */
+
+async function handleStartupError(message) {
+
+  monitoringActive = false;
+  cameraReady = false;
+
+  if (detectionFrame) {
+    cancelAnimationFrame(detectionFrame);
+    detectionFrame = null;
+  }
+
+  if (cameraStream) {
+
+    cameraStream.getTracks().forEach(track => {
+      track.stop();
+    });
+
+    cameraStream = null;
+
+  }
+
+  if (faceDetector) {
+
+    faceDetector.close().catch(() => {});
+    faceDetector = null;
+
+  }
+
+  video.srcObject = null;
+
+  if (sessionToken) {
+
+    try {
+
+      await apiRequest("END", {
+        token: sessionToken,
+        reason: "CAMERA_STARTUP_FAILED"
+      });
+
+    } catch (error) {
+
+      console.error(error);
+
+    }
+
+  }
+
+  sessionToken = null;
+
+  loginBtn.disabled = false;
+
+  loginMessage.textContent =
+    "Unable to start examination: " + message;
+
+  cameraStatus.textContent =
+    "Camera not active.";
+
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+
+}
+
+
+/* =========================================
+   PAGE CLEANUP
+========================================= */
+
+window.addEventListener("beforeunload", function() {
+
+  monitoringActive = false;
+
+  if (examTimer) {
+    clearInterval(examTimer);
+  }
+
+  if (statusChecker) {
+    clearInterval(statusChecker);
+  }
+
+  if (detectionFrame) {
+    cancelAnimationFrame(detectionFrame);
+  }
+
+  if (cameraStream) {
+
+    cameraStream.getTracks().forEach(track => {
+      track.stop();
+    });
+
   }
 
   if (faceDetector) {
     faceDetector.close();
   }
+
 });
-  window.addEventListener("load", function() {
-  startMonitoring();
-});
+
 </script>
 
 </body>
