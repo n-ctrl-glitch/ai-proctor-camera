@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title> AI PROCTOR Lite</title>
+  <title>AI PROCTOR Lite</title>
 
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js"></script>
 
@@ -66,25 +66,74 @@
       display: none;
     }
 
+    /* =====================================
+       FLOATING CAMERA
+    ===================================== */
+
     .camera-panel {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 1000;
+
+      width: 210px;
+      padding: 10px;
+
+      background: #172b4d;
+      color: white;
+
+      border: 2px solid #e0a526;
+      border-radius: 12px;
+
+      box-shadow: 0 5px 20px rgba(0,0,0,.25);
       text-align: center;
-      background: #f8f9fc;
-      padding: 15px;
-      border-radius: 10px;
-      margin: 20px 0;
+    }
+
+    .camera-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 7px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .camera-live {
+      color: #65d68a;
+      font-size: 10px;
     }
 
     video {
+      display: block;
       width: 100%;
-      max-width: 500px;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
       background: #111;
-      border-radius: 10px;
+      border-radius: 7px;
+      transform: scaleX(-1);
     }
 
-    .status {
-      font-weight: bold;
-      margin: 12px 0;
+    .camera-status-small {
+      font-size: 11px;
+      margin-top: 7px;
+      color: #e8edf5;
     }
+
+    #faceStatus {
+      font-size: 10px;
+      margin-top: 4px;
+      color: #b9c7dc;
+    }
+
+    .camera-privacy {
+      font-size: 9px;
+      color: #aebbd0;
+      margin: 5px 0 0;
+    }
+
+    /* =====================================
+       TIMER AND VIOLATIONS
+    ===================================== */
 
     .timer {
       text-align: center;
@@ -103,16 +152,83 @@
       margin: 12px;
     }
 
+    /* =====================================
+       FIXED NOTIFICATION
+    ===================================== */
+
     .notification {
       display: none;
-      padding: 14px;
-      margin: 15px 0;
-      border-radius: 8px;
-      background: #fff0d6;
-      color: #8a4b08;
+
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+
+      width: min(520px, calc(100% - 30px));
+      z-index: 2000;
+
+      padding: 16px 18px;
+      border-radius: 10px;
+
       font-weight: bold;
-      text-align: center;
+      text-align: left;
+
+      box-shadow: 0 5px 20px rgba(0,0,0,.18);
+      animation: notificationSlide .25s ease-out;
     }
+
+    .notification.warning {
+      display: block;
+      background: #fff0d6;
+      border: 2px solid #d97706;
+      color: #8a4b08;
+    }
+
+    .notification.danger {
+      display: block;
+      background: #fee4e2;
+      border: 2px solid #b42318;
+      color: #b42318;
+    }
+
+    .notification.success {
+      display: block;
+      background: #dcfae6;
+      border: 2px solid #079455;
+      color: #05603a;
+    }
+
+    .notification-title {
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+
+    .notification-message {
+      font-size: 13px;
+      line-height: 1.5;
+      font-weight: normal;
+    }
+
+    .notification-count {
+      font-size: 12px;
+      margin-top: 8px;
+      font-weight: bold;
+    }
+
+    @keyframes notificationSlide {
+      from {
+        opacity: 0;
+        transform: translate(-50%, -12px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+
+    /* =====================================
+       FORM
+    ===================================== */
 
     .form-container {
       margin-top: 25px;
@@ -130,7 +246,7 @@
       text-align: center;
     }
 
-    .danger {
+    .danger-text {
       color: #b42318;
       font-weight: bold;
       text-align: center;
@@ -140,9 +256,46 @@
       display: none !important;
     }
 
+    /* =====================================
+       MOBILE
+    ===================================== */
+
     @media(max-width: 600px) {
       body { padding: 8px; }
+
       .card { padding: 16px; }
+
+      .camera-panel {
+        right: 10px;
+        bottom: 10px;
+        width: 145px;
+        padding: 7px;
+      }
+
+      .camera-heading {
+        font-size: 10px;
+      }
+
+      .camera-status-small {
+        font-size: 9px;
+      }
+
+      #faceStatus {
+        font-size: 9px;
+      }
+
+      .camera-privacy {
+        display: none;
+      }
+
+      .timer {
+        font-size: 26px;
+      }
+
+      .notification {
+        top: 8px;
+        padding: 12px;
+      }
     }
   </style>
 </head>
@@ -189,39 +342,10 @@
     <div class="timer" id="timer">120:00</div>
 
     <p class="violations">
-      Violations: <span id="violationCount">0</span> / 3
+      Violations:
+      <span id="violationCount">0</span> / 3
     </p>
 
-    <div id="notification" class="notification"></div>
-
-    <!-- CAMERA -->
-    <div class="camera-panel">
-
-      <h3>Live Camera Monitoring</h3>
-
-      <video
-        id="camera"
-        autoplay
-        muted
-        playsinline
-      ></video>
-
-      <p id="cameraStatus" class="status">
-        Initializing camera...
-      </p>
-
-      <p id="faceStatus" class="muted">
-        Face detection initializing...
-      </p>
-
-      <p class="muted">
-        Camera frames are processed locally in your browser.
-        This page does not upload or store camera frames.
-      </p>
-
-    </div>
-
-    <!-- EXAMINATION FORM -->
     <div class="form-container">
 
       <h2>Examination Questionnaire</h2>
@@ -241,12 +365,55 @@
   </div>
 
 
+  <!-- FLOATING CAMERA -->
+  <div class="camera-panel hidden" id="cameraPanel">
+
+    <div class="camera-heading">
+      <span>AI PROCTOR</span>
+      <span class="camera-live">● LIVE</span>
+    </div>
+
+    <video
+      id="camera"
+      autoplay
+      muted
+      playsinline
+    ></video>
+
+    <div id="cameraStatus" class="camera-status-small">
+      Initializing camera...
+    </div>
+
+    <div id="faceStatus">
+      Face detection initializing...
+    </div>
+
+    <p class="camera-privacy">
+      Camera frames are processed locally in your browser.
+    </p>
+
+  </div>
+
+
+  <!-- FIXED NOTIFICATION -->
+  <div
+    id="notification"
+    class="notification"
+    role="alert"
+    aria-live="assertive"
+  >
+    <div id="notificationTitle" class="notification-title"></div>
+    <div id="notificationMessage" class="notification-message"></div>
+    <div id="notificationCount" class="notification-count"></div>
+  </div>
+
+
   <!-- TERMINATED SECTION -->
   <div class="card" id="terminatedSection">
 
     <h1>Examination Ended</h1>
 
-    <p id="terminationMessage" class="danger">
+    <p id="terminationMessage" class="danger-text">
       Your examination has ended.
     </p>
 
@@ -297,6 +464,7 @@ let lastViolationTime = 0;
 let noFaceSince = null;
 
 let violationCount = 0;
+let notificationTimeout = null;
 
 
 /* =========================================
@@ -324,6 +492,9 @@ const loginMessage =
 const video =
   document.getElementById("camera");
 
+const cameraPanel =
+  document.getElementById("cameraPanel");
+
 const cameraStatus =
   document.getElementById("cameraStatus");
 
@@ -338,6 +509,15 @@ const violationDisplay =
 
 const notification =
   document.getElementById("notification");
+
+const notificationTitle =
+  document.getElementById("notificationTitle");
+
+const notificationMessage =
+  document.getElementById("notificationMessage");
+
+const notificationCount =
+  document.getElementById("notificationCount");
 
 const examForm =
   document.getElementById("examForm");
@@ -389,7 +569,6 @@ function apiRequest(action, data = {}) {
 
     };
 
-    // Receive the Apps Script response
     window[callbackName] = function(message) {
 
       console.log("AI PROCTOR API RESPONSE:", message);
@@ -426,7 +605,6 @@ function apiRequest(action, data = {}) {
 
     }, 30000);
 
-    // Build the GET request
     const params = new URLSearchParams();
 
     params.append("action", action);
@@ -443,7 +621,6 @@ function apiRequest(action, data = {}) {
     });
 
     script.async = true;
-
     script.src = SCRIPT_URL + "?" + params.toString();
 
     document.body.appendChild(script);
@@ -451,6 +628,7 @@ function apiRequest(action, data = {}) {
   });
 
 }
+
 
 /* =========================================
    START EXAMINATION
@@ -482,7 +660,6 @@ async function startExamination() {
 
   try {
 
-    // Request fullscreen while the user click is active.
     if (document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen()
         .catch(() => {});
@@ -501,8 +678,10 @@ async function startExamination() {
 
     await video.play();
 
+    cameraPanel.classList.remove("hidden");
+
     cameraStatus.textContent =
-      "Camera connected. Initializing face detection...";
+      "Camera connected.";
 
     // MEDIAPIPE INITIALIZATION
     await initializeFaceDetection();
@@ -513,7 +692,7 @@ async function startExamination() {
     detectFrame();
 
     cameraStatus.textContent =
-      "Camera monitoring is active.";
+      "Monitoring active";
 
     // CREATE SERVER SESSION
     loginMessage.textContent =
@@ -540,7 +719,7 @@ async function startExamination() {
     // LOAD FORM
     await showExamForm(response.formURL);
 
-    // START TIMER ONLY AFTER CAMERA AND SESSION ARE READY
+    // START TIMER
     remainingSeconds =
       Number(response.duration || 120) * 60;
 
@@ -549,7 +728,9 @@ async function startExamination() {
     startStatusChecker();
 
     showNotification(
-      "Examination started. Please remain visible to the camera."
+      "EXAMINATION STARTED",
+      "Please remain visible to the camera throughout the examination.",
+      "success"
     );
 
   } catch (error) {
@@ -644,13 +825,12 @@ function handleFaceResults(results) {
   if (faces.length === 0) {
 
     faceStatus.textContent =
-      "No face detected.";
+      "No face detected";
 
     if (noFaceSince === null) {
       noFaceSince = Date.now();
     }
 
-    // Allow a short grace period during startup or movement.
     if (Date.now() - noFaceSince >= 8000) {
       reportProctorViolation("FACE_NOT_DETECTED");
     }
@@ -660,7 +840,7 @@ function handleFaceResults(results) {
     noFaceSince = null;
 
     faceStatus.textContent =
-      "Multiple faces detected.";
+      "Multiple faces detected";
 
     reportProctorViolation("MULTIPLE_FACES");
 
@@ -669,9 +849,52 @@ function handleFaceResults(results) {
     noFaceSince = null;
 
     faceStatus.textContent =
-      "One face detected. Monitoring normally.";
+      "Face detected - Normal";
 
   }
+
+}
+
+
+/* =========================================
+   VIOLATION DESCRIPTIONS
+========================================= */
+
+function getViolationDetails(eventType) {
+
+  const violations = {
+
+    TAB_SWITCH: {
+      title: "TAB SWITCH DETECTED",
+      message:
+        "You switched away from the examination tab. Please remain on the examination page."
+    },
+
+    FULLSCREEN_EXIT: {
+      title: "FULLSCREEN EXIT DETECTED",
+      message:
+        "You exited fullscreen mode. Please remain in fullscreen throughout the examination."
+    },
+
+    FACE_NOT_DETECTED: {
+      title: "FACE NOT DETECTED",
+      message:
+        "Your face is not visible to the camera. Please return to your seat and face the camera."
+    },
+
+    MULTIPLE_FACES: {
+      title: "MULTIPLE FACES DETECTED",
+      message:
+        "More than one face was detected by the camera. Only the applicant should be visible during the examination."
+    }
+
+  };
+
+  return violations[eventType] || {
+    title: "EXAMINATION VIOLATION",
+    message:
+      "An examination monitoring violation was detected."
+  };
 
 }
 
@@ -693,8 +916,12 @@ async function reportProctorViolation(eventType) {
   violationInProgress = true;
   lastViolationTime = now;
 
+  const details = getViolationDetails(eventType);
+
   showNotification(
-    "Warning: " + eventType.replaceAll("_", " ")
+    "CHECKING VIOLATION",
+    details.message,
+    "warning"
   );
 
   try {
@@ -723,7 +950,8 @@ async function reportProctorViolation(eventType) {
         violationCount >= MAX_VIOLATIONS) {
 
       terminateExamLocally(
-        "Your examination was terminated after reaching the maximum number of violations."
+        "Your examination was terminated because you reached the maximum of three violations. Last detected violation: " +
+        details.title + "."
       );
 
       return;
@@ -731,8 +959,10 @@ async function reportProctorViolation(eventType) {
     }
 
     showNotification(
-      "Violation recorded: " +
-      violationCount + " / " + MAX_VIOLATIONS
+      details.title,
+      details.message,
+      "warning",
+      "WARNING " + violationCount + " OF " + MAX_VIOLATIONS
     );
 
   } catch (error) {
@@ -740,7 +970,9 @@ async function reportProctorViolation(eventType) {
     console.error(error);
 
     showNotification(
-      "Warning: Unable to contact the examination server. Monitoring will continue."
+      "SERVER CONNECTION WARNING",
+      "The system detected a possible violation but could not confirm that it was recorded. Please maintain proper examination behavior.",
+      "danger"
     );
 
   } finally {
@@ -763,6 +995,23 @@ document.addEventListener("visibilitychange", function() {
       !examTerminated) {
 
     reportProctorViolation("TAB_SWITCH");
+
+  }
+
+});
+
+
+/* =========================================
+   FULLSCREEN EXIT DETECTION
+========================================= */
+
+document.addEventListener("fullscreenchange", function() {
+
+  if (!document.fullscreenElement &&
+      sessionToken &&
+      !examTerminated) {
+
+    reportProctorViolation("FULLSCREEN_EXIT");
 
   }
 
@@ -898,14 +1147,39 @@ function startStatusChecker() {
 
 
 /* =========================================
-   NOTIFICATIONS
+   NOTIFICATION DISPLAY
 ========================================= */
 
-function showNotification(message) {
+function showNotification(
+  title,
+  message,
+  type = "warning",
+  count = ""
+) {
 
-  notification.textContent = message;
+  if (notificationTimeout) {
+    clearTimeout(notificationTimeout);
+    notificationTimeout = null;
+  }
+
+  notification.className = "notification " + type;
+
+  notificationTitle.textContent = title;
+  notificationMessage.textContent = message;
+  notificationCount.textContent = count;
 
   notification.style.display = "block";
+
+  // Keep termination messages visible.
+  if (type !== "danger" || !examTerminated) {
+
+    notificationTimeout = setTimeout(() => {
+
+      notification.style.display = "none";
+
+    }, 7000);
+
+  }
 
 }
 
@@ -957,6 +1231,7 @@ function terminateExamLocally(message) {
 
   examTerminated = true;
   monitoringActive = false;
+  cameraReady = false;
 
   if (examTimer) {
     clearInterval(examTimer);
@@ -994,6 +1269,7 @@ function terminateExamLocally(message) {
   }
 
   video.srcObject = null;
+  cameraPanel.classList.add("hidden");
 
   examSection.style.display = "none";
   loginSection.style.display = "none";
@@ -1002,6 +1278,12 @@ function terminateExamLocally(message) {
 
   document.getElementById("terminationMessage").textContent =
     message;
+
+  if (notificationTimeout) {
+    clearTimeout(notificationTimeout);
+  }
+
+  notification.style.display = "none";
 
   if (document.fullscreenElement) {
     document.exitFullscreen().catch(() => {});
@@ -1042,6 +1324,7 @@ async function handleStartupError(message) {
   }
 
   video.srcObject = null;
+  cameraPanel.classList.add("hidden");
 
   if (sessionToken) {
 
