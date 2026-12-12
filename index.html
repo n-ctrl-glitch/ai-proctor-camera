@@ -354,7 +354,8 @@ function apiRequest(action, data = {}) {
   return new Promise((resolve, reject) => {
 
     const requestId =
-      Date.now() + "_" + (++requestCounter);
+      Date.now() + "_" + (++requestCounter) + "_" +
+      Math.random().toString(36).slice(2);
 
     const iframe = document.createElement("iframe");
 
@@ -389,14 +390,10 @@ function apiRequest(action, data = {}) {
     let completed = false;
 
     const cleanup = () => {
-
       window.removeEventListener("message", messageHandler);
-
       form.remove();
       iframe.remove();
-
       clearTimeout(timeout);
-
     };
 
     const finish = (callback, value) => {
@@ -405,15 +402,13 @@ function apiRequest(action, data = {}) {
 
       completed = true;
       cleanup();
-
       callback(value);
 
     };
 
     const messageHandler = event => {
 
-      if (event.source !== iframe.contentWindow) return;
-
+      // Validate the sender's origin.
       let hostname = "";
 
       try {
@@ -429,11 +424,14 @@ function apiRequest(action, data = {}) {
 
       if (!trustedOrigin) return;
 
+      // Validate the unique request ID.
       const message = event.data;
 
       if (!message || message.requestId !== requestId) {
         return;
       }
+
+      console.log("AI PROCTOR API RESPONSE:", message);
 
       finish(resolve, message.result);
 
@@ -443,10 +441,12 @@ function apiRequest(action, data = {}) {
 
       finish(
         reject,
-        new Error("The examination server did not respond. Please try again.")
+        new Error(
+          "The examination server did not respond. Please try again."
+        )
       );
 
-    }, 25000);
+    }, 30000);
 
     window.addEventListener("message", messageHandler);
 
@@ -466,6 +466,7 @@ function apiRequest(action, data = {}) {
   });
 
 }
+
 
 
 /* =========================================
